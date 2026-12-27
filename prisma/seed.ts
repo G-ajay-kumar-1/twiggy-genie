@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const prisma = new PrismaClient();
-const dataDir = path.resolve(process.cwd(), "../dataset/twiggy_genie_v1");
+const dataDir = path.resolve(process.cwd(), "dataset", "twiggy_genie_v1");
 
 async function main() {
   const restaurants = JSON.parse(fs.readFileSync(path.join(dataDir, "restaurants.json"), "utf8"));

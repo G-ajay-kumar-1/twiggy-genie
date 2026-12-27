@@ -17,22 +17,34 @@ dotenv.config({ path: path.resolve(path.dirname(fileURLToPath(import.meta.url)),
 
 const app = express();
 const server = http.createServer(app);
-const frontendUrl = new URL(process.env.FRONTEND_URL ?? "http://localhost:5173");
-const frontendOrigins = new Set([frontendUrl.origin]);
-if (frontendUrl.hostname === "localhost" || frontendUrl.hostname === "127.0.0.1") {
-  for (const hostname of ["localhost", "127.0.0.1"]) {
-    for (const port of ["5173", "5174"]) {
-      const localUrl = new URL(frontendUrl);
-      localUrl.hostname = hostname;
-      localUrl.port = port;
-      frontendOrigins.add(localUrl.origin);
-    }
-  }
+const isProduction = process.env.NODE_ENV === "production";
+const configuredFrontendUrls = [
+  process.env.FRONTEND_URL,
+  ...(process.env.FRONTEND_URLS ?? "").split(",")
+].map((value) => value?.trim()).filter((value): value is string => Boolean(value));
+const frontendOrigins = new Set(configuredFrontendUrls.map((value) => new URL(value).origin));
+if (isProduction && frontendOrigins.size === 0) {
+  throw new Error("Set FRONTEND_URL or FRONTEND_URLS to the allowed frontend origin(s).");
+}
+if (isProduction && [...frontendOrigins].some((origin) => !origin.startsWith("https://"))) {
+  throw new Error("Production frontend origins must use HTTPS.");
+}
+if (!isProduction) {
+  for (const origin of [
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:5174"
+  ]) frontendOrigins.add(origin);
 }
 const frontendOriginList = [...frontendOrigins];
 export const io = new SocketServer(server, { cors: { origin: frontendOriginList } });
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET ?? "development-only-change-me";
+const configuredJwtSecret = process.env.JWT_SECRET?.trim();
+if (isProduction && (!configuredJwtSecret || configuredJwtSecret.length < 32)) {
+  throw new Error("JWT_SECRET must be set to at least 32 characters in production.");
+}
+const JWT_SECRET = configuredJwtSecret || "development-only-change-me";
 
 io.use((socket, next) => {
   try {

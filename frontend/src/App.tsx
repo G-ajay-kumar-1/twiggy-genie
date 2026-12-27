@@ -8,7 +8,7 @@ import {
   MessageCircle, Minus, Plus, Search, ShoppingBag, Sparkles, Star, Utensils, X
 } from "lucide-react";
 
-const API = "http://localhost:5000";
+const API = (import.meta.env.VITE_API_URL?.trim() || (import.meta.env.DEV ? "http://localhost:5000" : "")).replace(/\/+$/, "");
 type User = { id: string; name?: string; email?: string; phone?: string; role: string };
 type Restaurant = { id: string; name: string; cuisine: string; city: string; rating: number; isOpen: boolean; priceBand: number; description: string };
 type Dish = { id: string; restaurantId: string; name: string; vegType: string; jainFriendly: boolean; spiceLevel: number; allergens: string[]; price: number; prepMinutes: number; rating: number; restaurant?: Restaurant };
@@ -19,6 +19,7 @@ type ChatMessage = { id?: string; role: string; content: string; toolTrace?: { t
 type Conversation = { id: string; title: string; messages: { content: string }[] };
 
 async function api<T>(path: string, token?: string | null, init: RequestInit = {}): Promise<T> {
+  if (!API) throw new Error("The API URL is not configured. Set VITE_API_URL and rebuild the frontend.");
   const response = await fetch(`${API}${path}`, {
     ...init,
     headers: {
@@ -421,6 +422,7 @@ function OrdersPage({ token, user, onSignOut }: { token: string | null; user: Us
   const [error, setError] = useState("");
   useEffect(() => {
     if (!token) return;
+    if (!API) { setError("The API URL is not configured. Set VITE_API_URL and rebuild the frontend."); return; }
     api<any[]>("/api/orders", token).then(setOrders).catch((e) => setError(e.message));
     const socket = connectSocket(API, { auth: { token } });
     socket.on("order.status", (event: { orderId: string; status: string }) => {

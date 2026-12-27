@@ -47,6 +47,32 @@ Other locally bundled variants are from Pexels (photo IDs 3026808, 1640777, 1640
 
 The MCP endpoint requires `Authorization: Bearer <evaluation-token>`.
 
+## Production deployment preparation
+
+The frontend is a Vite static site; the Express API and Socket.IO server must run on a persistent Node.js host. The root `vercel.json` configures Vercel to build the frontend workspace and serve React Router routes. Deploy the API separately, then set `VITE_API_URL` in Vercel to the API's HTTPS origin.
+
+Set these backend environment variables in the Node.js host:
+
+- `DATABASE_URL`: provider-issued PostgreSQL connection URL with TLS enabled. Do not use localhost. Use a URL that supports Prisma queries and migrations; follow the provider's guidance if using a pooler.
+- `JWT_SECRET`: a newly generated random secret of at least 32 characters.
+- `FRONTEND_URL`: the production frontend origin, for example `https://your-site.example`.
+- `FRONTEND_URLS`: optional comma-separated exact origins for Vercel preview deployments. Do not use a wildcard; add only trusted preview origins.
+- `PORT`: supplied by the hosting platform.
+- `AI_ENABLED` and a provider key: only if generated AI replies are wanted. Keep provider keys exclusively in backend environment settings.
+
+For a new production database, first create/backup the intended database, then run the following from the repository root using the production `DATABASE_URL`:
+
+```powershell
+npm ci --include=dev
+npx prisma generate
+npm run prisma:deploy
+npm run db:seed
+npm run build -w backend
+npm run start -w backend
+```
+
+`prisma:deploy` applies checked-in migrations without resetting the database. `db:seed` is idempotent and loads the checked-in restaurant and dish JSON dataset. These commands write to the configured database; verify the target URL and take a backup before running them. They are not run automatically at application startup.
+
 ## Evaluation token
 
 ```powershell

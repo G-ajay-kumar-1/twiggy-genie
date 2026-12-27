@@ -1,7 +1,6 @@
 import "dotenv/config";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 type RestaurantRecord = { id: string; cuisine: string };
 type DishRecord = { name: string };
@@ -9,8 +8,8 @@ type PexelsPhoto = { id: number; src: { large?: string } };
 type DownloadablePhoto = { id: number; src: { large: string } };
 type PexelsSearchResponse = { photos: PexelsPhoto[]; next_page?: string };
 
-const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const datasetDir = path.resolve(projectRoot, "..", "dataset", "twiggy_genie_v1");
+const projectRoot = process.cwd();
+const datasetDir = path.join(projectRoot, "dataset", "twiggy_genie_v1");
 const imageDir = path.join(projectRoot, "frontend", "public", "images", "catalog");
 const manifestPath = path.join(projectRoot, "frontend", "src", "catalog-images.ts");
 

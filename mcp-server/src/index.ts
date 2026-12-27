@@ -13,7 +13,12 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 dotenv.config({ path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.env") });
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET ?? "development-only-change-me";
+const isProduction = process.env.NODE_ENV === "production";
+const configuredJwtSecret = process.env.JWT_SECRET?.trim();
+if (isProduction && (!configuredJwtSecret || configuredJwtSecret.length < 32)) {
+  throw new Error("JWT_SECRET must be set to at least 32 characters in production.");
+}
+const JWT_SECRET = configuredJwtSecret || "development-only-change-me";
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
