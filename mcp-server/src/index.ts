@@ -20,7 +20,26 @@ if (isProduction && (!configuredJwtSecret || configuredJwtSecret.length < 32)) {
 }
 const JWT_SECRET = configuredJwtSecret || "development-only-change-me";
 const app = express();
-app.use(cors());
+const configuredFrontendUrls = [
+  process.env.FRONTEND_URL,
+  ...(process.env.FRONTEND_URLS ?? "").split(",")
+].map((value) => value?.trim()).filter((value): value is string => Boolean(value));
+const frontendOrigins = new Set(configuredFrontendUrls.map((value) => new URL(value).origin));
+if (isProduction && frontendOrigins.size === 0) {
+  throw new Error("Set FRONTEND_URL or FRONTEND_URLS to the allowed frontend origin(s).");
+}
+if (isProduction && [...frontendOrigins].some((origin) => !origin.startsWith("https://"))) {
+  throw new Error("Production frontend origins must use HTTPS.");
+}
+if (!isProduction) {
+  for (const origin of [
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:5174"
+  ]) frontendOrigins.add(origin);
+}
+app.use(cors({ origin: [...frontendOrigins], credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 
 function userId(req: express.Request) {
@@ -150,6 +169,16 @@ function registerTools(server: McpServer, authUserId: string) {
   });
 }
 
+app.get("/health", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: "ok", database: "connected" });
+  } catch (error) {
+    console.error("MCP health check failed", error instanceof Error ? error.message : "Unknown error");
+    res.status(503).json({ status: "error", database: "unavailable" });
+  }
+});
+
 app.all("/mcp", async (req, res) => {
   if (!req.headers.authorization) return res.status(401).json({ error: "Bearer token required" });
   const authUserId = userId(req);
@@ -161,5 +190,7 @@ app.all("/mcp", async (req, res) => {
   await transport.handleRequest(req, res, (req as any).body);
 });
 
-const port = Number(process.env.MCP_PORT ?? 5001);
+const port = Number(process.env.NODE_ENV === "production"
+  ? process.env.PORT ?? process.env.MCP_PORT ?? 5001
+  : process.env.MCP_PORT ?? 5001);
 app.listen(port, () => console.log(`Twiggy Genie MCP listening on http://localhost:${port}/mcp`));
